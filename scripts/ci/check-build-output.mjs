@@ -13,6 +13,7 @@
  *   - sitemap (index + first shard)
  *   - PWA manifest (valid JSON with name, colors and at least one icon)
  *   - Open Graph / Twitter Card meta on rendered HTML
+ *   - X share intent links on the final x.com host, never the redirecting twitter.com
  *   - the CV PDFs compiled from resume/*.tex (gitignored, so their absence
  *     means the LaTeX build silently did not run)
  *
@@ -22,7 +23,7 @@
  * Exits non-zero on the first contract that fails, listing every problem found.
  */
 
-import { readFile, access, stat } from 'node:fs/promises';
+import { readFile, readdir, access, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 
@@ -111,6 +112,21 @@ async function checkSocialMeta() {
   }
 }
 
+/**
+ * Share buttons must link the X intent on its final host. twitter.com/intent answers
+ * 301 to x.com, and a site audit flags every post that links a redirect.
+ */
+async function checkShareLinks() {
+  const pages = (await readdir(OUTPUT_DIR, { recursive: true })).filter(file => file.endsWith('.html'));
+  let shared = 0;
+  for (const page of pages) {
+    const html = await read(page);
+    if (html.includes('twitter.com/intent/')) fail(`dist/${page} links the redirecting twitter.com/intent host`);
+    if (html.includes('https://x.com/intent/tweet?')) shared += 1;
+  }
+  if (shared === 0) fail('no page links the X share intent: the share row regressed');
+}
+
 /** The critical body font must be preloaded as woff2 (LCP/CLS gate). */
 async function checkFontPreload() {
   const page = 'index.html';
@@ -168,6 +184,7 @@ async function main() {
   await checkRss();
   await checkManifest();
   await checkSocialMeta();
+  await checkShareLinks();
   await checkFontPreload();
   await checkResumePdfs();
 
@@ -177,7 +194,9 @@ async function main() {
     console.error(`\nBuild-output contract failed: ${problems.length} problem(s).`);
     process.exit(1);
   }
-  console.log('  ✓ core pages, RSS, sitemap, manifest, social meta, body-font preload and CV PDFs all present.');
+  console.log(
+    '  ✓ core pages, RSS, sitemap, manifest, social meta, share links, body-font preload and CV PDFs all present.',
+  );
 }
 
 main().catch(err => {
