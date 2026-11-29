@@ -1,5 +1,6 @@
 ---
 import { SITE_METADATA } from '../data/site-metadata';
+import { shareOnLinkedInUrl, shareOnXUrl } from '../lib/share';
 import ShareLink from './ShareLink.astro';
 
 interface Props {
@@ -12,8 +13,8 @@ const { title } = Astro.props;
 // Share targets: static intent URLs (no third-party widgets/scripts) plus a
 // copy-link button wired up by the inline script below.
 const shareUrl = new URL(Astro.url.pathname, SITE_METADATA.url).href;
-const shareOnX = `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(shareUrl)}`;
-const shareOnLinkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
+const shareOnX = shareOnXUrl(title, shareUrl);
+const shareOnLinkedIn = shareOnLinkedInUrl(shareUrl);
 ---
 
 <div class="share">
