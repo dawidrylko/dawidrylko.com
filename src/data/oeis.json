@@ -36,6 +36,18 @@
     "date": "2026-11-11"
   },
   {
+    "id": "A399633",
+    "name": "Number of perfect matchings in the 2n X 2n toroidal grid graph C_2n X C_2n with the diagonal edges from (i,j) to (i+1 mod 2n, j+1 mod 2n) added, i.e., on a 2n X 2n torus of the triangular lattice.",
+    "role": "author",
+    "date": "2026-11-25"
+  },
+  {
+    "id": "A402693",
+    "name": "Number of perfect matchings in the 2n X 2n cylindrical grid graph P_2n X C_2n with the diagonal edges from (i,j) to (i+1,j+1 mod 2n) added, i.e., on a 2n X 2n cylinder of the triangular lattice.",
+    "role": "author",
+    "date": "2026-11-25"
+  },
+  {
     "id": "A004003",
     "name": "Number of domino tilings (or dimer coverings) of a 2n X 2n square.",
     "role": "contributor",
