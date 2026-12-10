@@ -48,6 +48,12 @@
     "date": "2026-11-25"
   },
   {
+    "id": "A403080",
+    "name": "Triangle read by rows: T(n,k) is the number of perfect matchings in the 2n X 2n grid graph with the diagonal edges from (i,j) to (i+1,j+1) added that use exactly 2k diagonal edges, 0 <= k <= n*(n-1).",
+    "role": "author",
+    "date": "2026-12-02"
+  },
+  {
     "id": "A004003",
     "name": "Number of domino tilings (or dimer coverings) of a 2n X 2n square.",
     "role": "contributor",
