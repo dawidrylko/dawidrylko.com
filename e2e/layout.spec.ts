@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 // Layout regression guards for the footer/list/diagram spacing fixes. These all
 // assert computed geometry on the built site so a future CSS change that drops
@@ -193,12 +194,23 @@ test('setup diagram puts the light bar on the monitor side so its cable crosses 
   expect(await offset('Lightbar')).toBeGreaterThan(Math.max(...others));
 });
 
+// The per-page axe scan in a11y.spec.ts runs before the island hydrates, so it
+// only ever sees the skeleton.
+test('setup diagram exposes its devices and cables to assistive technology', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const svg = await renderSetupDiagram(page);
+  await expect(svg).toHaveAttribute('role', 'graphics-document document');
+  await expect(page.getByRole('img', { name: 'Computer', exact: true })).toBeVisible();
+  const results = await new AxeBuilder({ page }).include('#diagram').analyze();
+  expect(results.violations).toEqual([]);
+});
+
 // Mermaid sizes labels on a canvas; measured in another font than the page
 // draws, they run into each other.
 test('setup diagram labels neither overlap nor outgrow their boxes', async ({ page }) => {
   const svg = await renderSetupDiagram(page);
   const bad = await svg.evaluate(root => {
-    const texts = [...root.querySelectorAll('g.edgeLabel text, g.node text')].map(el => ({
+    const texts = [...root.querySelectorAll('g.edgeLabel text, g.node text, g.cluster text')].map(el => ({
       name: el.textContent ?? '',
       text: el.getBoundingClientRect(),
       frame: el.parentElement?.querySelector('rect')?.getBoundingClientRect(),
@@ -218,7 +230,7 @@ test('setup diagram labels neither overlap nor outgrow their boxes', async ({ pa
     const outgrown = texts.filter(({ text, frame }) => !frame || text.width > frame.width + 1).map(({ name }) => name);
     return { count: texts.length, overlaps, outgrown };
   });
-  expect(bad).toEqual({ count: 22, overlaps: [], outgrown: [] });
+  expect(bad).toEqual({ count: 25, overlaps: [], outgrown: [] });
 });
 
 test('setup diagram alternates the two stations through the KVM', async ({ page }) => {
@@ -313,7 +325,8 @@ test('setup diagram lights up a device cables on hover and dims the rest', async
   expect(related).toEqual(['L_Computer_KVM_0', 'L_Computer_KVM_2', 'L_Dock_Computer_0']);
   // The dim fades in over 0.2s, so let the assertion retry until it settles.
   await expect(svg.locator('g.flowchart-link[data-id="L_Hub_KVM_0"]')).toHaveCSS('opacity', '0.25');
-  await expect(svg.locator('[data-node="Computer"] text')).toHaveCSS('opacity', '1');
+  await expect(svg.locator('.edge-label[data-id="L_Hub_KVM_0"]')).toHaveCSS('opacity', '0.25');
+  await expect(svg.locator('.edge-label[data-id="L_Computer_KVM_0"]')).toHaveCSS('opacity', '1');
   await expect(svg.locator('[data-node="Computer"]')).toHaveCSS('opacity', '1');
 });
 

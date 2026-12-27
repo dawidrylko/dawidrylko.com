@@ -1741,18 +1741,6 @@ a:focus {
   }
 }
 
-/* Mermaid measures labels in a temporary #d<id> container right after styling
-   them. The global reduced-motion rule below gives every element a 0.01ms
-   transition, so those reads return pre-transition values and the layout
-   blows up to a ~16000px viewBox. No transition at all keeps reads exact. */
-@media (prefers-reduced-motion: reduce) {
-  .mermaid-diagram svg *,
-  [id^='dmermaid-'] * {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
 /* Footer */
 
 /* Two stacked rows: the secondary nav (including the consent control) first,
