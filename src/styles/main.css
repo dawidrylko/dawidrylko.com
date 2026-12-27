@@ -1459,6 +1459,53 @@ a:focus {
   display: contents;
 }
 
+/* Site palette over Mermaid's built-in theme, whose colours are presentation
+   attributes in the SVG and so lose to any rule here. */
+.mermaid-diagram .node rect {
+  fill: var(--color-background);
+  stroke: var(--color-primary);
+  stroke-width: 1.5px;
+  rx: 6px;
+  filter: none;
+}
+
+.mermaid-diagram .cluster rect {
+  fill: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  stroke: var(--color-text-light);
+  stroke-width: 1.5px;
+  rx: 10px;
+  filter: none;
+}
+
+.mermaid-diagram :is(.node, .edge-label) text {
+  fill: var(--color-text);
+}
+
+.mermaid-diagram .cluster-label {
+  font-weight: 600;
+  fill: var(--color-heading);
+}
+
+.mermaid-diagram g.flowchart-link {
+  stroke: var(--color-text-light);
+  stroke-width: 1px;
+}
+
+.mermaid-diagram .marker {
+  fill: var(--color-text-light);
+}
+
+.mermaid-diagram .edge-label rect {
+  fill: var(--color-background);
+  stroke: none;
+}
+
+/* A label's second line says what the cable carries. */
+.mermaid-diagram .edge-label tspan + tspan {
+  font-size: 0.8em;
+  fill: var(--color-text-light);
+}
+
 /* Wide transparent stroke over each edge: the hover and focus target. */
 .mermaid-diagram .edge-hit {
   fill: none;
@@ -1488,12 +1535,12 @@ a:focus {
 
 /* Hovering or focusing a device lights up its cables and dims the rest;
    hovering a cable lights up that cable alone. */
-.mermaid-diagram.has-active :is(path.flowchart-link, g.label[data-id], [data-node]) {
+.mermaid-diagram.has-active :is(g.flowchart-link, .edge-label, [data-node]) {
   opacity: 0.25;
   transition: opacity 0.2s ease;
 }
 
-.mermaid-diagram.has-active :is(path.flowchart-link, g.label[data-id], [data-node]).is-related {
+.mermaid-diagram.has-active :is(g.flowchart-link, .edge-label, [data-node]).is-related {
   opacity: 1;
 }
 
@@ -1503,13 +1550,12 @@ a:focus {
   visibility: hidden;
 }
 
-/* !important: Mermaid scopes its own edge stroke under the SVG's id. */
-.mermaid-diagram.has-active path.flowchart-link.is-related {
-  stroke: var(--color-primary) !important;
-  stroke-width: 2.5px !important;
+.mermaid-diagram.has-active g.flowchart-link.is-related {
+  stroke: var(--color-primary);
+  stroke-width: 2.5px;
 }
 
-.mermaid-diagram g.label[data-id] {
+.mermaid-diagram .edge-label {
   cursor: help;
 }
 
@@ -1591,11 +1637,11 @@ a:focus {
     animation: kvm-secondary 12s step-end infinite;
   }
 
-  .setup-diagram [id$='-PrimaryStation'] > rect {
+  .setup-diagram [data-id='PrimaryStation'] > rect {
     animation: kvm-primary-frame 12s step-end infinite;
   }
 
-  .setup-diagram [id$='-SecondaryStation'] > rect {
+  .setup-diagram [data-id='SecondaryStation'] > rect {
     animation: kvm-secondary-frame 12s step-end infinite;
   }
 }
@@ -1692,18 +1738,6 @@ a:focus {
 
   to {
     opacity: 1;
-  }
-}
-
-/* Mermaid measures labels in a temporary #d<id> container right after styling
-   them. The global reduced-motion rule below gives every element a 0.01ms
-   transition, so those reads return pre-transition values and the layout
-   blows up to a ~16000px viewBox. No transition at all keeps reads exact. */
-@media (prefers-reduced-motion: reduce) {
-  .mermaid-diagram svg *,
-  [id^='dmermaid-'] * {
-    animation: none !important;
-    transition: none !important;
   }
 }
 

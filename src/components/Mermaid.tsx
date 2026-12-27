@@ -17,14 +17,13 @@ interface MermaidProps {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const NODE_ID = /-flowchart-(.+)-\d+$/;
 
 let mermaidReady: Promise<MermaidApi> | null = null;
 
 // Loaded on first render rather than imported up front, which keeps Mermaid's
 // entry module out of the page's initial JS (scripts/ci/check-bundle-budget.mjs).
 const loadMermaid = (): Promise<MermaidApi> => {
-  mermaidReady ??= import('mermaid').then(({ default: mermaid }) => {
+  mermaidReady ??= Promise.all([import('mermaid'), document.fonts.ready]).then(([{ default: mermaid }]) => {
     initializeMermaid(mermaid);
     return mermaid;
   });
@@ -41,36 +40,26 @@ const initializeMermaid = (mermaid: MermaidApi): void => {
     startOnLoad: false,
     theme: prefersDark ? 'dark' : 'default',
     securityLevel: 'strict',
-    fontFamily: 'inherit',
-    themeCSS: SITE_THEME_CSS,
+    // Mermaid sizes labels on a canvas, where 'inherit' means nothing: it needs
+    // the page's real font, already loaded, or the labels overlap.
+    fontFamily: getComputedStyle(document.body).fontFamily,
+    themeVariables: { fontSize: '16px' },
   });
 };
-
-// Inline SVG inherits the page's custom properties, so the diagram follows the
-// site palette (and its dark variant) instead of Mermaid's built-in colours.
-const SITE_THEME_CSS = `
-  [data-look].node rect, [data-look].node polygon, [data-look].node circle { fill: var(--color-background); stroke: var(--color-primary); stroke-width: 1.5px; rx: 6px; filter: none; }
-  [data-look].cluster rect { fill: color-mix(in srgb, var(--color-accent) 40%, transparent); stroke: var(--color-text-light); stroke-width: 1.5px; rx: 10px; filter: none; }
-  .nodeLabel, .edgeLabel, .cluster-label { color: var(--color-text); }
-  .cluster-label .nodeLabel { color: var(--color-heading); font-weight: 600; }
-  .flowchart-link { stroke: var(--color-text-light); }
-  .marker { fill: var(--color-text-light); stroke: var(--color-text-light); }
-  .edgeLabel, .edgeLabel p, .labelBkg { background-color: var(--color-background); }
-  .edgeLabel rect { fill: var(--color-background); }
-  .edgeLabel small { color: var(--color-text-light); }
-`;
 
 // Every edge gets two twins drawn on top of it: a line page CSS animates (see
 // .edge-flow in main.css) to show current flowing along the arrow, and a wide
 // transparent hit area for hover and focus. Nodes become focusable so the
 // highlight that shows a device's cables also works from the keyboard.
 const enhanceSvg = (svg: string, edgeDetails: Record<string, string>): string => {
-  // HTML parsing, not XML: Mermaid's HTML labels carry void tags such as <br>.
   const template = document.createElement('template');
   template.innerHTML = svg;
+  // Mermaid marks the root role="img", which hides its descendants from
+  // assistive technology, including the focusable devices and cables below.
+  template.content.querySelector('svg')?.setAttribute('role', 'graphics-document document');
   const labels = new Map<string, string>();
   template.content.querySelectorAll('g.node').forEach(node => {
-    const name = NODE_ID.exec(node.id)?.[1];
+    const name = node.getAttribute('data-id');
     if (!name) {
       return;
     }
@@ -81,9 +70,10 @@ const enhanceSvg = (svg: string, edgeDetails: Record<string, string>): string =>
     node.setAttribute('role', 'img');
     node.setAttribute('aria-label', label);
   });
-  template.content.querySelectorAll('path.flowchart-link').forEach(edge => {
+  template.content.querySelectorAll('g.edgeLabel').forEach(label => label.classList.add('edge-label'));
+  template.content.querySelectorAll('g.flowchart-link').forEach(edge => {
     const id = edge.getAttribute('data-id') ?? '';
-    const d = edge.getAttribute('d') ?? '';
+    const d = edge.querySelector('path:not(.marker)')?.getAttribute('d') ?? '';
 
     const flow = document.createElementNS(SVG_NS, 'g');
     flow.setAttribute('class', 'edge-flow');
@@ -121,7 +111,7 @@ const applyActive = (root: HTMLElement, active: Active | null): void => {
   root.classList.toggle('has-active', active !== null);
   const related = new Set<string>();
   const nodes = new Set<string>();
-  root.querySelectorAll<SVGElement>('path.flowchart-link').forEach(edge => {
+  root.querySelectorAll<SVGElement>('g.flowchart-link').forEach(edge => {
     const id = edge.dataset.id ?? '';
     const [, from, to] = EDGE_ID.exec(id) ?? [];
     const hit = active && ('edge' in active ? active.edge === id : active.node === from || active.node === to);
@@ -160,8 +150,6 @@ const MermaidInner: FC<Required<MermaidProps>> = ({ chart, ariaLabel, edgeDetail
           setSvg(enhanceSvg(renderedSvg, edgeDetails));
         }
       } catch {
-        document.getElementById(id)?.remove();
-        document.getElementById(`d${id}`)?.remove();
         if (!cancelled) {
           setHasError(true);
         }
@@ -214,14 +202,13 @@ const MermaidInner: FC<Required<MermaidProps>> = ({ chart, ariaLabel, edgeDetail
     if (!root || (target instanceof Element && target.closest('.mermaid-diagram-tooltip'))) {
       return;
     }
-    const el =
-      target instanceof Element ? target.closest<SVGElement>('[data-node], [data-edge], g.label[data-id]') : null;
+    const el = target instanceof Element ? target.closest<SVGElement>('[data-node], [data-edge], .edge-label') : null;
     if (!el) {
       deactivate();
       return;
     }
     dismissedRef.current = false;
-    const edge = el.dataset.edge ?? (el.matches('g.label') ? el.dataset.id : undefined);
+    const edge = el.dataset.edge ?? (el.matches('.edge-label') ? el.dataset.id : undefined);
     applyActive(root, edge ? { edge } : { node: el.dataset.node ?? '' });
     const text = edge ? edgeDetails[edge] : undefined;
     if (!text) {

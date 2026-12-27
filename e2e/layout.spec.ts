@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 // Layout regression guards for the footer/list/diagram spacing fixes. These all
 // assert computed geometry on the built site so a future CSS change that drops
@@ -129,7 +130,7 @@ const renderSetupDiagram = async (page: Page) => {
 
 test('setup diagram animates current along every edge', async ({ page }) => {
   const svg = await renderSetupDiagram(page);
-  const edges = await svg.locator('path.flowchart-link').count();
+  const edges = await svg.locator('g.flowchart-link').count();
   expect(edges).toBeGreaterThan(0);
   await expect(svg.locator('.edge-flow')).toHaveCount(edges);
   const animation = await svg
@@ -170,23 +171,66 @@ test('setup diagram draws nodes in the site palette, not the Mermaid theme', asy
 
 test('setup diagram places the primary station left of the secondary one', async ({ page }) => {
   const svg = await renderSetupDiagram(page);
-  const primary = await svg.locator('[id$="-PrimaryStation"]').boundingBox();
-  const secondary = await svg.locator('[id$="-SecondaryStation"]').boundingBox();
+  const primary = await svg.locator('[data-id="PrimaryStation"]').boundingBox();
+  const secondary = await svg.locator('[data-id="SecondaryStation"]').boundingBox();
   expect(primary).not.toBeNull();
   expect(secondary).not.toBeNull();
   expect(primary?.x ?? 0).toBeLessThan(secondary?.x ?? 0);
 });
 
-test('setup diagram puts the light bar first so its cable crosses no peripheral link', async ({ page }) => {
+test('setup diagram puts the light bar on the monitor side so its cable crosses no peripheral link', async ({
+  page,
+}) => {
   const svg = await renderSetupDiagram(page);
-  const xs = await Promise.all(
-    ['Lightbar', 'Mouse', 'Keyboard', 'Microphone'].map(async name => {
-      const box = await svg.locator(`[id*="flowchart-${name}-"]`).boundingBox();
-      expect(box).not.toBeNull();
-      return box?.x ?? 0;
-    }),
-  );
-  expect(xs[0]).toBeLessThan(Math.min(...xs.slice(1)));
+  const centre = async (name: string) => {
+    const box = await svg.locator(`[data-node="${name}"]`).boundingBox();
+    expect(box).not.toBeNull();
+    return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+  };
+  const kvm = await centre('KVM');
+  const side = Math.sign((await centre('Monitor')) - kvm);
+  const offset = async (name: string) => side * ((await centre(name)) - kvm);
+  const others = await Promise.all(['Mouse', 'Keyboard', 'Microphone'].map(offset));
+  expect(await offset('Lightbar')).toBeGreaterThan(Math.max(...others));
+});
+
+// The per-page axe scan in a11y.spec.ts runs before the island hydrates, so it
+// only ever sees the skeleton.
+test('setup diagram exposes its devices and cables to assistive technology', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const svg = await renderSetupDiagram(page);
+  await expect(svg).toHaveAttribute('role', 'graphics-document document');
+  await expect(page.getByRole('img', { name: 'Computer', exact: true })).toBeVisible();
+  const results = await new AxeBuilder({ page }).include('#diagram').analyze();
+  expect(results.violations).toEqual([]);
+});
+
+// Mermaid sizes labels on a canvas; measured in another font than the page
+// draws, they run into each other.
+test('setup diagram labels neither overlap nor outgrow their boxes', async ({ page }) => {
+  const svg = await renderSetupDiagram(page);
+  const bad = await svg.evaluate(root => {
+    const texts = [...root.querySelectorAll('g.edgeLabel text, g.node text, g.cluster text')].map(el => ({
+      name: el.textContent ?? '',
+      text: el.getBoundingClientRect(),
+      frame: el.parentElement?.querySelector('rect')?.getBoundingClientRect(),
+    }));
+    const overlaps = texts.flatMap((a, i) =>
+      texts
+        .slice(i + 1)
+        .filter(
+          b =>
+            a.text.left < b.text.right &&
+            b.text.left < a.text.right &&
+            a.text.top < b.text.bottom &&
+            b.text.top < a.text.bottom,
+        )
+        .map(b => `${a.name} / ${b.name}`),
+    );
+    const outgrown = texts.filter(({ text, frame }) => !frame || text.width > frame.width + 1).map(({ name }) => name);
+    return { count: texts.length, overlaps, outgrown };
+  });
+  expect(bad).toEqual({ count: 25, overlaps: [], outgrown: [] });
 });
 
 test('setup diagram alternates the two stations through the KVM', async ({ page }) => {
@@ -195,8 +239,8 @@ test('setup diagram alternates the two stations through the KVM', async ({ page 
     svg.locator(selector).evaluateAll(els => [...new Set(els.map(el => getComputedStyle(el).animationName))]);
   expect(await animationOf('.edge-flow[data-id^="L_Computer_KVM"]')).toEqual(['kvm-primary']);
   expect(await animationOf('.edge-flow[data-id^="L_Hub_KVM"]')).toEqual(['kvm-secondary']);
-  expect(await animationOf('[id$="-PrimaryStation"] > rect')).toEqual(['kvm-primary-frame']);
-  expect(await animationOf('[id$="-SecondaryStation"] > rect')).toEqual(['kvm-secondary-frame']);
+  expect(await animationOf('[data-id="PrimaryStation"] > rect')).toEqual(['kvm-primary-frame']);
+  expect(await animationOf('[data-id="SecondaryStation"] > rect')).toEqual(['kvm-secondary-frame']);
 });
 
 test('setup diagram keeps cable labels short and shows the full spec on focus', async ({ page }) => {
@@ -215,15 +259,14 @@ test('setup diagram labels every cable as connector pair over what it carries', 
   const svg = await renderSetupDiagram(page);
   const labels = await svg.locator('g.edgeLabel').evaluateAll(els =>
     els.map(el => {
-      const carries = el.querySelector('small')?.textContent ?? '';
-      const connectors = (el.textContent ?? '').replace(carries, '').trim();
-      const id = el.querySelector('[data-id]')?.getAttribute('data-id') ?? '';
-      const height = Math.round(el.querySelector('p')?.getBoundingClientRect().height ?? 0);
+      const [connectors = '', carries = ''] = [...el.querySelectorAll('tspan')].map(line => line.textContent ?? '');
+      const id = el.getAttribute('data-id') ?? '';
+      const height = Math.round(el.querySelector('text')?.getBoundingClientRect().height ?? 0);
       return { id, connectors, carries, height };
     }),
   );
   expect(labels).toHaveLength(12);
-  expect(labels).toHaveLength(await svg.locator('path.flowchart-link').count());
+  expect(labels).toHaveLength(await svg.locator('g.flowchart-link').count());
   const end = '(USB-[ABC]|DisplayPort)';
   const off = labels.filter(
     ({ connectors, carries }) =>
@@ -240,17 +283,17 @@ test('setup diagram labels every cable as connector pair over what it carries', 
 
 test('setup diagram shows the full spec when the cable label is hovered', async ({ page }) => {
   const svg = await renderSetupDiagram(page);
-  await svg.locator('g.label[data-id="L_Secondary_Hub_0"]').hover();
+  await svg.locator('g.edgeLabel[data-id="L_Secondary_Hub_0"]').hover();
   await expect(page.locator('#diagram .mermaid-diagram-tooltip')).toContainText('0.5 m extension');
   const related = await svg
-    .locator('path.flowchart-link.is-related')
+    .locator('g.flowchart-link.is-related')
     .evaluateAll(els => els.map(el => el.getAttribute('data-id')));
   expect(related).toEqual(['L_Secondary_Hub_0']);
 });
 
 test('setup diagram tooltip stays open when the pointer moves onto it', async ({ page }) => {
   const svg = await renderSetupDiagram(page);
-  await svg.locator('g.label[data-id="L_Computer_KVM_2"]').hover();
+  await svg.locator('g.edgeLabel[data-id="L_Computer_KVM_2"]').hover();
   const tooltip = page.locator('#diagram .mermaid-diagram-tooltip');
   await expect(tooltip).toBeVisible();
   await tooltip.hover();
@@ -277,12 +320,13 @@ test('setup diagram lights up a device cables on hover and dims the rest', async
   await svg.locator('[data-node="Computer"]').hover();
   await expect(page.locator('#diagram .mermaid-diagram')).toHaveClass(/has-active/);
   const related = await svg
-    .locator('path.flowchart-link.is-related')
+    .locator('g.flowchart-link.is-related')
     .evaluateAll(els => els.map(el => el.getAttribute('data-id')).sort());
   expect(related).toEqual(['L_Computer_KVM_0', 'L_Computer_KVM_2', 'L_Dock_Computer_0']);
   // The dim fades in over 0.2s, so let the assertion retry until it settles.
-  await expect(svg.locator('path.flowchart-link[data-id="L_Hub_KVM_0"]')).toHaveCSS('opacity', '0.25');
-  await expect(svg.locator('[data-node="Computer"] g.label')).toHaveCSS('opacity', '1');
+  await expect(svg.locator('g.flowchart-link[data-id="L_Hub_KVM_0"]')).toHaveCSS('opacity', '0.25');
+  await expect(svg.locator('.edge-label[data-id="L_Hub_KVM_0"]')).toHaveCSS('opacity', '0.25');
+  await expect(svg.locator('.edge-label[data-id="L_Computer_KVM_0"]')).toHaveCSS('opacity', '1');
   await expect(svg.locator('[data-node="Computer"]')).toHaveCSS('opacity', '1');
 });
 
