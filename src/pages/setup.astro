@@ -111,22 +111,17 @@ const PAGE_METADATA: PageMetadata = {
   ],
 };
 
-const setupDiagram = `---
-config:
-  flowchart:
-    curve: linear
----
-graph TD
-  subgraph SecondaryStation ["Secondary Device Station"]
-    Secondary["Secondary Device"]
-    Hub
-    Secondary -- "USB-C ↔ USB-C<br/><small>Video + data</small>" --> Hub
-  end
-
+const setupDiagram = `graph TD
   subgraph PrimaryStation ["Primary Device Station"]
     Computer
     Dock
-    Dock -- "USB-C ↔ USB-C<br/><small>Data</small>" --> Computer
+    Dock -- "USB-C ↔ USB-C<br/>Data" --> Computer
+  end
+
+  subgraph SecondaryStation ["Secondary Device Station"]
+    Secondary["Secondary Device"]
+    Hub
+    Secondary -- "USB-C ↔ USB-C<br/>Video + data" --> Hub
   end
 
   KVM
@@ -140,20 +135,20 @@ graph TD
 
   Monitor
 
-  Computer -- "USB-C ↔ DisplayPort<br/><small>Video</small>" --> KVM
-  Computer -- "USB-C ↔ USB-C<br/><small>Data</small>" --> KVM
+  Computer -- "USB-C ↔ DisplayPort<br/>Video" --> KVM
+  Computer -- "USB-C ↔ USB-C<br/>Data" --> KVM
 
-  Hub -- "DisplayPort ↔ DisplayPort<br/><small>Video</small>" --> KVM
-  Hub -- "USB-C ↔ USB-C<br/><small>Data</small>" --> KVM
+  Hub -- "DisplayPort ↔ DisplayPort<br/>Video" --> KVM
+  Hub -- "USB-C ↔ USB-C<br/>Data" --> KVM
 
-  KVM -- "DisplayPort ↔ DisplayPort<br/><small>Video</small>" --> Monitor
-  KVM -- "USB-A ↔ USB-B<br/><small>Data</small>" --> Monitor
+  KVM -- "DisplayPort ↔ DisplayPort<br/>Video" --> Monitor
+  KVM -- "USB-A ↔ USB-B<br/>Data" --> Monitor
 
-  Mouse -- "Wireless ↔ USB-A<br/><small>Data</small>" --> KVM
-  Keyboard -- "USB-C ↔ USB-A<br/><small>Data</small>" --> KVM
-  Microphone -- "USB-B ↔ USB-C<br/><small>Audio</small>" --> KVM
+  Mouse -- "Wireless ↔ USB-A<br/>Data" --> KVM
+  Keyboard -- "USB-C ↔ USB-A<br/>Data" --> KVM
+  Microphone -- "USB-B ↔ USB-C<br/>Audio" --> KVM
 
-  Monitor -- "USB-A ↔ USB-C<br/><small>Power</small>" --> Lightbar
+  Monitor -- "USB-A ↔ USB-C<br/>Power" --> Lightbar
 
   linkStyle default font-size:14px
 `;
