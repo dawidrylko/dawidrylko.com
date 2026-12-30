@@ -271,6 +271,9 @@ jobs:
       - name: Verify image weight budget
         run: node scripts/ci/check-image-budget.mjs
 
+      - name: Verify share image sizes
+        run: node scripts/ci/check-share-image-size.mjs
+
       - name: Verify JS bundle budget
         run: node scripts/ci/check-bundle-budget.mjs
 
