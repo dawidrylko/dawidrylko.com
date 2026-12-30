@@ -17,16 +17,6 @@ import { GTAG } from '../src/data/gtag';
 const SESSION_COOKIE = `_ga_${GTAG.replace(/^G-/, '')}`;
 const LOADER = 'googletagmanager.com/gtag/js';
 
-/**
- * Blocks the measurement transport while leaving the loader reachable.
- *
- * gtag.js writes its cookies client side during `config`, so the cookie
- * evidence survives, but no page view from CI reaches the live property.
- */
-const blockMeasurementTransport = async (page: Page) => {
-  await page.route(/google-analytics\.com|analytics\.google\.com/, route => route.abort());
-};
-
 /** Every request the page made to the tag loader. */
 const trackLoaderRequests = (page: Page): string[] => {
   const requests: string[] = [];
@@ -42,8 +32,19 @@ const analyticsCookies = async (page: Page) =>
 const banner = (page: Page) => page.locator('.cookie-consent');
 
 test.describe('consent gate', () => {
-  test.beforeEach(async ({ page }) => {
-    await blockMeasurementTransport(page);
+  // gtag.js still loads and writes its cookies, but no hit from a test run may
+  // reach the live property (launchOptions in playwright.config.ts).
+  test('the test browser cannot reach the measurement hosts', async ({ context }) => {
+    for (const host of [
+      'google-analytics.com',
+      'www.google-analytics.com',
+      'region1.google-analytics.com',
+      'analytics.google.com',
+      'region1.analytics.google.com',
+    ]) {
+      const page = await context.newPage();
+      await expect(page.goto(`https://${host}/`)).rejects.toThrow('ERR_NAME_NOT_RESOLVED');
+    }
   });
 
   test('pass 1: nothing is stored or loaded before the visitor answers', async ({ page }) => {

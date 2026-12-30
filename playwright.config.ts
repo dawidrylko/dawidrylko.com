@@ -5,6 +5,16 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4321;
 const BASE_URL = `http://localhost:${PORT}`;
 
+// page.route() cannot stop a hit gtag.js sends while the page unloads, so the
+// measurement hosts are made unresolvable for the whole browser instead.
+const MEASUREMENT_HOSTS = [
+  'google-analytics.com',
+  '*.google-analytics.com',
+  'analytics.google.com',
+  '*.analytics.google.com',
+];
+const BLOCK_MEASUREMENT = `--host-resolver-rules=${MEASUREMENT_HOSTS.map(host => `MAP ${host} ~NOTFOUND`).join(',')}`;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -14,6 +24,7 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: 'on-first-retry',
+    launchOptions: { args: [BLOCK_MEASUREMENT] },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
