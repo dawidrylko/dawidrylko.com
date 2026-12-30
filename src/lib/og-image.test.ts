@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { wrapText, buildOgSvg } from './og-image';
+import { boundedImageSize, wrapText, buildOgSvg } from './og-image';
 
 describe('wrapText', () => {
   it('keeps short text on a single line', () => {
@@ -28,5 +28,16 @@ describe('buildOgSvg', () => {
     expect(svg).toContain('height="630"');
     expect(svg).toContain('Tags &amp; &lt;Astro&gt;');
     expect(svg).not.toContain('<Astro>');
+  });
+});
+
+describe('boundedImageSize', () => {
+  it('scales a larger source down to the maximum width', () => {
+    expect(boundedImageSize({ width: 6000, height: 4000 }, 1200)).toEqual({ width: 1200, height: 800 });
+  });
+
+  it('keeps the size of a source that is already smaller', () => {
+    expect(boundedImageSize({ width: 400, height: 400 }, 1200)).toEqual({ width: 400, height: 400 });
+    expect(boundedImageSize({ width: 1136, height: 880 }, 1200)).toEqual({ width: 1136, height: 880 });
   });
 });

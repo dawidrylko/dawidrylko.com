@@ -74,6 +74,14 @@ export function buildOgSvg(title: string): string {
 </svg>`;
 }
 
+export function boundedImageSize(
+  source: { width: number; height: number },
+  maxWidth: number,
+): { width: number; height: number } {
+  const width = Math.min(source.width, maxWidth);
+  return { width, height: Math.round((width * source.height) / source.width) };
+}
+
 // Rasterise the OG card to a PNG buffer. sharp is imported lazily so the unit
 // tests (which only exercise the pure helpers) never load the native binding.
 export async function renderOgImage(title: string): Promise<Buffer> {
