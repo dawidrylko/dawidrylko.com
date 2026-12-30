@@ -53,6 +53,18 @@ node scripts/ci/check-image-budget.mjs                  # check
 node scripts/ci/check-image-budget.mjs --update-baseline # regenerate baseline
 ```
 
+## `check-share-image-size.mjs`
+
+Fails when a page declares an `og:image:width` or `og:image:height` other than
+the size of its `og:image` file. It reads PNG, JPEG and WebP; a missing or
+unreadable file is an error, and so is a build in which no page declares a size.
+Runs in the `build-contract` job.
+
+```bash
+pnpm build
+node scripts/ci/check-share-image-size.mjs
+```
+
 ## `check-bundle-budget.mjs`
 
 Fails when any single page references more than 260 KB of `/_astro/*.js` up front
