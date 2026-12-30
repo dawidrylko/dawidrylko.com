@@ -34,8 +34,15 @@ const banner = (page: Page) => page.locator('.cookie-consent');
 test.describe('consent gate', () => {
   // gtag.js still loads and writes its cookies, but no hit from a test run may
   // reach the live property (launchOptions in playwright.config.ts).
-  test('the test browser cannot reach the measurement hosts', async ({ page }) => {
-    for (const host of ['www.google-analytics.com', 'region1.google-analytics.com', 'analytics.google.com']) {
+  test('the test browser cannot reach the measurement hosts', async ({ context }) => {
+    for (const host of [
+      'google-analytics.com',
+      'www.google-analytics.com',
+      'region1.google-analytics.com',
+      'analytics.google.com',
+      'region1.analytics.google.com',
+    ]) {
+      const page = await context.newPage();
       await expect(page.goto(`https://${host}/`)).rejects.toThrow('ERR_NAME_NOT_RESOLVED');
     }
   });
