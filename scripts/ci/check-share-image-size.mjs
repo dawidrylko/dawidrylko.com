@@ -103,7 +103,7 @@ async function main() {
   console.log(`  ✓ ${checked} page(s) declare the real size of their share image.`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main().catch(err => {
     console.error(err.message);
     process.exit(1);
